@@ -1,0 +1,27 @@
+plugins { id "com.android.application" }
+
+android {
+    namespace "com.alforcan.app"
+    compileSdk 34
+
+    defaultConfig {
+        // Identifiant différent de l'application TV (com.alforcan.tv) : les deux peuvent coexister.
+        applicationId "com.alforcan.app"
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            // Signé avec la clé de débogage : suffisant pour installer l'APK soi-même (hors Play Store).
+            signingConfig signingConfigs.debug
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}
