@@ -5,9 +5,14 @@ import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.graphics.Color;
 import android.net.Uri;
+import android.Manifest;
+import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.view.View;
 import android.view.ViewGroup;
+import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
@@ -23,6 +28,8 @@ import android.widget.FrameLayout;
  * - La touche Retour quitte d'abord le plein écran du Mushaf, puis revient en arrière, puis ferme l'application.
  * - La récitation continue quand on passe à une autre application (touche Accueil) :
  *   on ne met pas la WebView en pause.
+ * - La récitation continue écran éteint : le site signale lecture/pause (AlforcanApp.playing),
+ *   et l'application lance alors le service RecitationService (notification « التلاوة مستمرة »).
  */
 public class MainActivity extends Activity {
 
@@ -36,6 +43,38 @@ public class MainActivity extends Activity {
     private View fullView;                                   // vue plein écran (Mushaf en plein écran)
     private WebChromeClient.CustomViewCallback fullCallback;
     private WebChromeClient chrome;
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private boolean serviceOn = false, askedNotif = false;
+    // Entre deux versets le son s'arrête un instant : on attend avant d'arrêter le service.
+    private final Runnable stopLater = new Runnable() {
+        @Override public void run() { stopService(new Intent(MainActivity.this, RecitationService.class)); serviceOn = false; }
+    };
+
+    /** Appelé par le site (app.js) à chaque lecture / pause. */
+    class Bridge {
+        @JavascriptInterface
+        public void playing(final boolean on) {
+            ui.post(new Runnable() { @Override public void run() { setPlaying(on); } });
+        }
+    }
+
+    private void setPlaying(boolean on) {
+        ui.removeCallbacks(stopLater);
+        if (!on) { if (serviceOn) ui.postDelayed(stopLater, 10000); return; }
+        if (Build.VERSION.SDK_INT >= 33 && !askedNotif
+                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            askedNotif = true;
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
+        }
+        if (serviceOn) return;
+        try {
+            Intent i = new Intent(this, RecitationService.class);
+            if (Build.VERSION.SDK_INT >= 26) startForegroundService(i); else startService(i);
+            serviceOn = true;
+        } catch (RuntimeException e) {
+            // Démarrage refusé (application en arrière-plan) : la lecture continue sans le service.
+        }
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -59,6 +98,9 @@ public class MainActivity extends Activity {
         s.setSupportZoom(false);
         // Pas « AlforcanTV » ici : sinon le site passerait en mode télévision.
         s.setUserAgentString(s.getUserAgentString() + " AlforcanApp/1.0");
+        web.addJavascriptInterface(new Bridge(), "AlforcanApp");
+        // Garder la page active quand l'écran est éteint ou l'application en arrière-plan.
+        if (Build.VERSION.SDK_INT >= 26) web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false);
 
         chrome = new WebChromeClient() {
             @Override
@@ -164,6 +206,8 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        ui.removeCallbacks(stopLater);
+        stopService(new Intent(this, RecitationService.class));
         if (web != null) {
             root.removeView(web);
             web.destroy();

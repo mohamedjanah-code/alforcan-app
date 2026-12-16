@@ -7,6 +7,8 @@ Identifiant : `com.alforcan.app` (différent de l'application TV `com.alforcan.t
 - Affiche le site normal (pas le mode télévision), en portrait ou en paysage.
 - Touche Retour : quitte d'abord le Mushaf en plein écran, puis revient en arrière, puis ferme l'application.
 - La récitation continue si on passe à une autre application (touche Accueil).
+- La récitation continue écran éteint : pendant la lecture, une notification « التلاوة مستمرة » s'affiche
+  (Android 13 et plus demande une fois l'autorisation des notifications : choisir **Autoriser**).
 - Les liens vers d'autres sites (mp3quran.net, WhatsApp…) s'ouvrent dans le téléphone, hors de l'application.
 - Sans Internet : page « لا يوجد اتصال بالإنترنت » avec un bouton Réessayer.
 
